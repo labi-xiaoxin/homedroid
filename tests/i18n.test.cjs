@@ -12,6 +12,7 @@ const EN = path.join(root, "app/src/main/res/values/strings.xml");
 const PT = path.join(root, "app/src/main/res/values-pt-rBR/strings.xml");
 const AR = path.join(root, "app/src/main/res/values-ar/strings.xml");
 const ZH_TW = path.join(root, "app/src/main/res/values-zh-rTW/strings.xml");
+const ZH_CN = path.join(root, "app/src/main/res/values-zh-rCN/strings.xml");
 const ES = path.join(root, "app/src/main/res/values-es/strings.xml");
 
 function read(file) {
@@ -131,6 +132,26 @@ test("Traditional Chinese plurals use the locale's single category", () => {
   assertPluralCatalog(catalog(read(EN)).plurals, catalog(read(ZH_TW)).plurals, "zh-TW");
 });
 
+test("Simplified Chinese translates every English string", () => {
+  const en = catalog(read(EN)).strings;
+  const zh = catalog(read(ZH_CN)).strings;
+  const missing = [...en.keys()].filter((k) => !zh.has(k));
+  const extra = [...zh.keys()].filter((k) => !en.has(k));
+  assert.deepEqual(missing, [], `missing zh-CN strings: ${missing.join(", ")}`);
+  assert.deepEqual(extra, [], `unknown zh-CN strings: ${extra.join(", ")}`);
+  for (const [key, body] of zh) {
+    assert.ok(body.trim().length > 0, `${key} is empty`);
+    assert.deepEqual(placeholders(body), placeholders(en.get(key)), `${key} changed its placeholders`);
+  }
+  // Simplified copy must not keep Traditional-only forms or Taiwan IT vocabulary.
+  const traditional = /[並併來個備傳僅儲內兩刪則動務區參叢員啟喚單嗎圍圖執塊壓夾實寫將專尋對帳庫強後從復態憶應戲戶掃掛換揮搶擁擇擬攝敗數斷於時暫書會條標樣機檔檢檻權沒淺減準溫滅瀏灣為無狀獄現環產畫發確碼稱積穩節範籤紀約紋級細終組結絕給統維網線編縮總繼續聲聽腦腳臉與舊處號螢裝裡製複視覺覽觀訂訊記設許試該詳認語誤說調請證識譯護讀變讓負貼資質較載輕輯輸轉這連進遊運過遠適選遺鈕錄錯鎖鐘鑰長門閉開閒間閱關陽隊階際隨隱離電頁項須預頭顆題顯風駐驗體麥點]/;
+  for (const [key, body] of zh) assert.doesNotMatch(body, traditional, `${key} keeps Traditional Chinese characters`);
+});
+
+test("Simplified Chinese plurals use the locale's single category", () => {
+  assertPluralCatalog(catalog(read(EN)).plurals, catalog(read(ZH_CN)).plurals, "zh-CN");
+});
+
 test("Spanish translates every English string", () => {
   const en = catalog(read(EN)).strings;
   const es = catalog(read(ES)).strings;
@@ -168,13 +189,15 @@ test("navigation uses the target activity as the selected tab identity", () => {
 test("language preference only offers shipped catalogues", () => {
   const core = read(path.join(root, "app/src/main/java/dev/homedroid/LocaleCore.kt"));
   const config = read(path.join(root, "app/src/main/java/dev/homedroid/Config.kt"));
-  assert.match(core, /val offered = listOf\(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SPANISH\)/);
+  assert.match(core, /val offered = listOf\(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SIMPLIFIED_CHINESE, SPANISH\)/);
   assert.match(core, /const val DEFAULT = ENGLISH/);
   assert.match(config, /prefs\.getString\("language", LocaleCore\.DEFAULT\)/);
   assert.ok(fs.existsSync(PT), "values-pt-rBR/strings.xml is missing");
   assert.ok(fs.existsSync(AR), "values-ar/strings.xml is missing");
   assert.ok(fs.existsSync(ZH_TW), "values-zh-rTW/strings.xml is missing");
   assert.match(core, /const val TRADITIONAL_CHINESE = "zh-TW"/);
+  assert.ok(fs.existsSync(ZH_CN), "values-zh-rCN/strings.xml is missing");
+  assert.match(core, /const val SIMPLIFIED_CHINESE = "zh-CN"/);
   assert.ok(fs.existsSync(ES), "values-es/strings.xml is missing");
   assert.match(core, /const val SPANISH = "es"/);
 });

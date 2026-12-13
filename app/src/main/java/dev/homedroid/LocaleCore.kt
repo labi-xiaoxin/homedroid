@@ -7,8 +7,9 @@ import java.util.Locale
  *
  * "system" follows the phone (any Portuguese phone gets Brazilian Portuguese until a
  * pt-PT catalogue exists, Arabic phones get Arabic, Spanish phones of any region get Spanish,
- * and Traditional Chinese phones get zh-TW); the other values pin the app language. [tag] returns the
- * BCP-47 tag to apply, or null when the phone's own locale should be used.
+ * Traditional Chinese phones get zh-TW and Simplified Chinese phones get zh-CN); the other values
+ * pin the app language. [tag] returns the BCP-47 tag to apply, or null when the phone's own
+ * locale should be used.
  */
 object LocaleCore {
     const val SYSTEM = "system"
@@ -16,6 +17,7 @@ object LocaleCore {
     const val PORTUGUESE_BRAZIL = "pt-BR"
     const val ARABIC = "ar"
     const val TRADITIONAL_CHINESE = "zh-TW"
+    const val SIMPLIFIED_CHINESE = "zh-CN"
     const val SPANISH = "es"
     /**
      * Arabic with Western digits. Arabic locales format numbers as ٠١٢٣ by default, which
@@ -26,7 +28,7 @@ object LocaleCore {
     const val DEFAULT = ENGLISH
 
     /** Values stored in [Config.language], in the order the Settings sheet shows them. */
-    val offered = listOf(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SPANISH)
+    val offered = listOf(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SIMPLIFIED_CHINESE, SPANISH)
 
     /** Maps stored or hand-typed values to one of [offered]; anything unknown follows the phone. */
     fun normalize(pref: String?): String {
@@ -45,6 +47,10 @@ object LocaleCore {
                 value == "zh-hant" || value.startsWith("zh-hant-") || value.startsWith("zh-hant_") ||
                 value == "traditional chinese" || value == "traditional-chinese" ||
                 value == "繁體中文" || value == "繁體中文（台灣）" || value == "繁體中文(台灣)" -> TRADITIONAL_CHINESE
+            value == "zh-cn" || value.startsWith("zh-cn-") || value == "zh_cn" || value.startsWith("zh_cn_") ||
+                value == "zh-hans" || value.startsWith("zh-hans-") || value.startsWith("zh-hans_") ||
+                value == "simplified chinese" || value == "simplified-chinese" ||
+                value == "简体中文" || value == "简体中文（中国）" || value == "简体中文(中国)" -> SIMPLIFIED_CHINESE
             else -> SYSTEM
         }
     }
@@ -55,6 +61,7 @@ object LocaleCore {
         PORTUGUESE_BRAZIL -> "pt-BR"
         ARABIC -> ARABIC_TAG
         TRADITIONAL_CHINESE -> TRADITIONAL_CHINESE
+        SIMPLIFIED_CHINESE -> SIMPLIFIED_CHINESE
         SPANISH -> "es"
         else -> null
     }
@@ -66,7 +73,7 @@ object LocaleCore {
     fun supported(tag: String?): Boolean {
         val language = tag?.substringBefore('-')?.lowercase(Locale.ROOT) ?: return false
         return language == "en" || language == "pt" || language == "ar" || language == "es" ||
-            (language == "zh" && isTraditionalChinese(Locale.forLanguageTag(tag)))
+            (language == "zh" && (isTraditionalChinese(Locale.forLanguageTag(tag)) || isSimplifiedChinese(Locale.forLanguageTag(tag))))
     }
 
     /**
@@ -80,12 +87,13 @@ object LocaleCore {
             "pt" -> PORTUGUESE_BRAZIL
             "ar" -> ARABIC
             "es" -> SPANISH
-            "zh" -> if (isTraditionalChinese(system)) TRADITIONAL_CHINESE else ENGLISH
+            "zh" -> if (isTraditionalChinese(system)) TRADITIONAL_CHINESE
+                else if (isSimplifiedChinese(system)) SIMPLIFIED_CHINESE else ENGLISH
             else -> ENGLISH
         }
     }
 
-    /** The catalogue is Traditional Chinese only; do not show it on Simplified Chinese phones. */
+    /** Traditional Chinese catalogues cover Hant and the TW, HK and MO regions. */
     private fun isTraditionalChinese(locale: Locale): Boolean {
         if (!locale.language.equals("zh", ignoreCase = true)) return false
         val script = locale.script
@@ -93,10 +101,18 @@ object LocaleCore {
         return locale.country.uppercase(Locale.ROOT) in setOf("TW", "HK", "MO")
     }
 
+    /** Simplified Chinese catalogues cover Hans and every zh locale that is not Traditional. */
+    private fun isSimplifiedChinese(locale: Locale): Boolean {
+        if (!locale.language.equals("zh", ignoreCase = true)) return false
+        val script = locale.script
+        if (script.isNotEmpty()) return script.equals("Hans", ignoreCase = true)
+        return locale.country.uppercase(Locale.ROOT) !in setOf("TW", "HK", "MO")
+    }
+
     /**
      * The tag to apply when following a phone set to [system], or null to leave the phone's
      * locale alone. Arabic keeps its region but gets Western digits. Chinese phones use the
-     * zh-TW catalogue for Hant/TW/HK/MO, and English for Simplified Chinese.
+     * zh-TW catalogue for Hant/TW/HK/MO and the zh-CN catalogue for Hans and every other region.
      */
     fun followed(system: Locale): String? {
         if (system.language.equals("ar", ignoreCase = true)) {
@@ -105,7 +121,11 @@ object LocaleCore {
         if (system.language.equals("zh", ignoreCase = true)) {
             // Pin Chinese phones explicitly: otherwise Android may choose the only `zh` resource
             // folder (zh-rTW) for a Simplified locale when no generic Chinese catalogue exists.
-            return if (isTraditionalChinese(system)) TRADITIONAL_CHINESE else ENGLISH
+            return when {
+                isTraditionalChinese(system) -> TRADITIONAL_CHINESE
+                isSimplifiedChinese(system) -> SIMPLIFIED_CHINESE
+                else -> ENGLISH
+            }
         }
         return null
     }
