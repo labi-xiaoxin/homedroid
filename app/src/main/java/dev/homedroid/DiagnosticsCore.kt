@@ -91,14 +91,17 @@ object DiagnosticsCore {
     const val EMAIL = "[email]"
     const val ID = "[id]"
     private val EMAIL_ADDRESS = Regex("""(?i)\b[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\b""")
-    private val MAC = Regex("""(?i)(?<![\w:])(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}(?![\w:])""")
+    // Spelled-out character classes instead of \w / (?i): Android 10's ICU regex rejects \w in a
+    // class followed by ':' ("Incorrect Unicode property"), which crashed the app in static init
+    // the first time a diagnostics report was built.
+    private val MAC = Regex("""(?<![0-9A-Za-z_:])(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}(?![0-9A-Za-z_:])""")
     private val UUID = Regex("""(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b""")
     /** Tailscale node, disco and machine keys, stable node ids, and MagicDNS names (which carry the tailnet name). */
     private val TAILSCALE_KEY = Regex("""(?i)\b(nodekey|discokey|machinekey|nlpub|privkey|mkey|dkey|nkey):\[?[0-9a-z]+]?""")
     private val TAILSCALE_NODE_ID = Regex("""\bn[A-Za-z0-9]{5,}CNTRL\b""")
     private val TAILNET_NAME = Regex("""(?i)\b(?:[a-z0-9-]+\.)+ts\.net\b""")
-    private val IPV4 = Regex("""(?<![\w.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\w]|\.\d)""")
-    private val IPV6 = Regex("""(?<![\w:.])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?![\w:])""")
+    private val IPV4 = Regex("""(?<![0-9A-Za-z_.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![0-9A-Za-z_]|\.\d)""")
+    private val IPV6 = Regex("""(?<![0-9A-Za-z_:.])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?![0-9A-Za-z_:])""")
 
     /** Private, loopback, link-local and multicast IPv4 addresses say nothing about who you are; the rest are masked. */
     private fun localIpv4(o: List<Int>) = o[0] == 0 || o[0] == 10 || o[0] == 127 || (o[0] == 169 && o[1] == 254) ||
