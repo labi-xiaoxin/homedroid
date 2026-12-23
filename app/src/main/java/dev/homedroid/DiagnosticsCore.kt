@@ -91,10 +91,12 @@ object DiagnosticsCore {
     const val EMAIL = "[email]"
     const val ID = "[id]"
     private val EMAIL_ADDRESS = Regex("""(?i)\b[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\b""")
-    // Spelled-out character classes instead of \w / (?i): Android 10's ICU regex rejects \w in a
-    // class followed by ':' ("Incorrect Unicode property"), which crashed the app in static init
-    // the first time a diagnostics report was built.
-    private val MAC = Regex("""(?<![0-9A-Za-z_:])(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}(?![0-9A-Za-z_:])""")
+    // Android 10's ICU regex aborts when `[...:-]` repeats before a trailing `(?![\w:])` lookahead
+    // ("Incorrect Unicode property", hit when diagnostics first loaded this object). Spell the two
+    // separators out as alternatives instead of using a `[:-]` class.
+    private val MAC = Regex(
+        """(?<![0-9A-Za-z_:])(?:[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}|[0-9A-Fa-f]{2}(?:-[0-9A-Fa-f]{2}){5})(?![0-9A-Za-z_:])""",
+    )
     private val UUID = Regex("""(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b""")
     /** Tailscale node, disco and machine keys, stable node ids, and MagicDNS names (which carry the tailnet name). */
     private val TAILSCALE_KEY = Regex("""(?i)\b(nodekey|discokey|machinekey|nlpub|privkey|mkey|dkey|nkey):\[?[0-9a-z]+]?""")
