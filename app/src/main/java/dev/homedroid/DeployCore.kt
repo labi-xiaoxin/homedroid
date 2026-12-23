@@ -121,6 +121,10 @@ object Runtimes {
 
     /** Shell case statement over rt: install dependencies, then the default build unless one is set in BUILD. */
     fun installScript(): String = buildString {
+        // apk reads /etc/apk/repositories; point it at the same mirror the image came from so a
+        // blocked CDN doesn't fail every runtime install (Alpine.APK_REPOS).
+        append("printf '%s\\n' ").append(Alpine.APK_REPOS.joinToString(" ") { "'$it'" })
+            .append(" > /etc/apk/repositories\n")
         append("case \$rt in\n")
         for (r in ALL.filter { it.install.isNotEmpty() }) append("${r.id})\n").append(r.install.prependIndent("  ")).append(" ;;\n")
         append("esac\n")

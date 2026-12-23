@@ -261,10 +261,14 @@ class Deploys(private val ctx: Context, private val paths: Paths) {
             |echo "commit ${'$'}(git rev-parse --short HEAD): ${'$'}(git log -1 --format=%s)"
             """.trimMargin()
         val commit = if (d.source == "upload") "echo \"${'$'}REV\"" else "git rev-parse HEAD"
+        // Before anything runs: apk needs a reachable mirror, and the fetch step installs git.
+        val mirror = "# homedroid-apk-mirror\nprintf '%s\\n' " +
+            Alpine.APK_REPOS.joinToString(" ") { "'$it'" } + " > /etc/apk/repositories"
         return listOf(
             """
             |meta=/srv/.homedroid
             |dir=/srv/${d.id}
+            |$mirror
             |mkdir -p "${'$'}meta"
             |rm -f "${'$'}meta/${d.id}.error"
             |trap 'echo "build failed" > "${'$'}meta/${d.id}.error"' EXIT

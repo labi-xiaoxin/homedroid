@@ -93,7 +93,7 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         val firstInstall = !installed
         if (firstInstall) {
             val arch = arch()
-            val base = "https://dl-cdn.alpinelinux.org/alpine/v$BRANCH/releases/$arch/"
+            val base = "$MIRROR/alpine/v$BRANCH/releases/$arch/"
             val name = "alpine-minirootfs-$VERSION-$arch.tar.gz"
             val tgz = File(paths.tmp, name)
             log("Downloading Alpine $VERSION ($arch)…")
@@ -253,6 +253,9 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         File(etc, "hosts").let {
             if (!it.exists() || it.length() == 0L) it.writeText("127.0.0.1 localhost\n::1 localhost\n")
         }
+        // apk gets its packages from the same mirror as the image, unless the rootfs is another
+        // image (an app's own rootfs keeps whatever its build chose).
+        if (dir == root) File(etc, "repositories").writeText(APK_REPOS.joinToString("\n", postfix = "\n"))
     }
 
     /**
@@ -354,6 +357,16 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         private const val BRANCH = "3.24"
         private const val VERSION = "3.24.2"
 
+        /**
+         * Where the image and apk packages come from. The default CDN is unreachable from
+         * mainland China (the phone times out downloading the rootfs), so a domestic mirror
+         * is used; both files and the packages resolve from here.
+         */
+        private const val MIRROR = "https://mirrors.aliyun.com"
+
+        /** apk package sources, written into Alpine's /etc/apk/repositories. */
+        val APK_REPOS = listOf("$MIRROR/alpine/v$BRANCH/main", "$MIRROR/alpine/v$BRANCH/community")
+
         @Volatile
         private var cachedSeccomp: Boolean? = null
 
@@ -408,6 +421,8 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
             (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15_000
                 readTimeout = 60_000
+                // Mirrors can reject a request with no User-Agent (Aliyun answers 403 to it).
+                setRequestProperty("User-Agent", "Homedroid")
                 if (responseCode != 200) throw IOException("$url: HTTP $responseCode")
             }
 
